@@ -1480,14 +1480,14 @@
             const calendar = document.getElementById('calendar1');
             const table = calendar.querySelector('table tbody');
 
-            // 表示は 13:00〜。13:00・13:30 はデフォルト❌
-            //（営業日入力で 13:00 or 13:30 開店にした場合のみ⭕️に上書きされる）
+            // 表示は 13:00〜19:00。13:00・13:30・18:30・19:00 はデフォルト❌
+            //（Googleカレンダーに「営業日」イベントを入れ、その時間帯に含まれる場合のみ⭕️に上書きされる）
             // 通常営業時間は 14:00〜18:00
             const times = [
                 '13:00', '13:30',
                 '14:00', '14:30', '15:00', '15:30',
                 '16:00', '16:30', '17:00', '17:30',
-                '18:00'
+                '18:00', '18:30', '19:00'
             ];
 
             // 初回テーブル生成
@@ -1595,6 +1595,13 @@
                     // 通常営業時間は 14:00〜18:00
                     if (
                         slotStart.getHours() === 13 && slotStart.getMinutes() <= 30
+                    ) isAvailable = false;
+
+                    // 18:30・19:00 はデフォルト❌
+                    //（営業日入力で 18:30 / 19:00 まで延長した場合のみ後段で⭕️に上書き）
+                    if (
+                        (slotStart.getHours() === 18 && slotStart.getMinutes() >= 30) ||
+                        slotStart.getHours() >= 19
                     ) isAvailable = false;
 
                     // デフォルト色（🔵一色に統一）
