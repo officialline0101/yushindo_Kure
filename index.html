@@ -1590,6 +1590,10 @@
                         slotStart.getDay() === 6    // 土曜
                     ) isAvailable = false;
 
+                    // 祝日（振替休日・国民の休日を含む）は自動で定休日扱い
+                    //（定休日と同じく、Googleカレンダーに「営業日」イベントを入れた時間帯のみ後段で⭕️に上書き）
+                    if (isJapaneseHoliday(slotStart)) isAvailable = false;
+
                     // 13:00・13:30 はデフォルト❌
                     //（営業日入力で 13:00 or 13:30 開店にした場合のみ後段で⭕️に上書き）
                     // 通常営業時間は 14:00〜18:00
@@ -1638,80 +1642,58 @@
             }
         }
 
+        /***** ▼ 日本の祝日判定（自動計算・リスト更新不要） ▼ *****/
+        // 祝日法で決まっている祝日そのもの（振替休日・国民の休日は含まない）
+        function isBaseJapaneseHoliday(date) {
+            const y = date.getFullYear();
+            const m = date.getMonth() + 1;
+            const d = date.getDate();
+            const nthMonday = (date.getDay() === 1) ? Math.floor((d - 1) / 7) + 1 : 0; // 第n月曜（月曜以外は0）
+            const spring = Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)); // 春分の日
+            const autumn = Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)); // 秋分の日
+
+            if (m === 1 && d === 1) return true;           // 元日
+            if (m === 1 && nthMonday === 2) return true;   // 成人の日
+            if (m === 2 && d === 11) return true;          // 建国記念の日
+            if (m === 2 && d === 23) return true;          // 天皇誕生日
+            if (m === 3 && d === spring) return true;      // 春分の日
+            if (m === 4 && d === 29) return true;          // 昭和の日
+            if (m === 5 && d === 3) return true;           // 憲法記念日
+            if (m === 5 && d === 4) return true;           // みどりの日
+            if (m === 5 && d === 5) return true;           // こどもの日
+            if (m === 7 && nthMonday === 3) return true;   // 海の日
+            if (m === 8 && d === 11) return true;          // 山の日
+            if (m === 9 && nthMonday === 3) return true;   // 敬老の日
+            if (m === 9 && d === autumn) return true;      // 秋分の日
+            if (m === 10 && nthMonday === 2) return true;  // スポーツの日
+            if (m === 11 && d === 3) return true;          // 文化の日
+            if (m === 11 && d === 23) return true;         // 勤労感謝の日
+            return false;
+        }
+
+        // 祝日・振替休日・国民の休日なら true
+        function isJapaneseHoliday(date) {
+            if (isBaseJapaneseHoliday(date)) return true;
+
+            const shift = (n) => {
+                const x = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+                x.setDate(x.getDate() + n);
+                return x;
+            };
+
+            // 振替休日：直前まで連続している祝日の中に日曜日があれば休み
+            for (let n = -1; isBaseJapaneseHoliday(shift(n)); n--) {
+                if (shift(n).getDay() === 0) return true;
+            }
+
+            // 国民の休日：前日と翌日がどちらも祝日
+            return isBaseJapaneseHoliday(shift(-1)) && isBaseJapaneseHoliday(shift(1));
+        }
+        /***** ▲ ここまで *****/
+
         function updateCalendarHeader(date) {
             const headerRow = document.getElementById('calendar-header');
             const headers = headerRow.querySelectorAll('th:not(:first-child)');
-
-            // サンプルの祝日データ（必要に応じて動的に取得も検討）
-            const holidays = [
-                '2025-02-11', // 建国記念の日
-                '2025-02-23', // 天皇誕生日
-                '2025-02-24', // 天皇誕生日 振替休日
-                '2025-03-20', // 春分の日
-                '2025-04-29', // 昭和の日
-                '2025-05-03', // 憲法記念日
-                '2025-05-04', // みどりの日
-                '2025-05-05', // こどもの日
-                '2025-05-06', // みどりの日 振替休日
-                '2025-07-21', // 海の日
-                '2025-08-11', // 山の日
-                '2025-09-15', // 敬老の日
-                '2025-09-23', // 秋分の日
-                '2025-10-13', // 体育の日
-                '2025-11-03', // 文化の日
-                '2025-11-23', // 勤労感謝の日
-                '2025-11-24', // 勤労感謝の日 振替休日
-                '2026-01-01', // 元日
-                '2026-01-12', // 成人の日
-                '2026-02-11', // 建国記念の日
-                '2026-02-23', // 天皇誕生日
-                '2026-03-20', // 春分の日
-                '2026-04-29', // 昭和の日
-                '2026-05-03', // 憲法記念日
-                '2026-05-04', // 憲法記念日 振替休日
-                '2026-05-05', // みどりの日
-                '2026-05-06', // こどもの日
-                '2026-07-20', // 海の日
-                '2026-08-11', // 山の日
-                '2026-09-21', // 敬老の日
-                '2026-09-22', // 国民の休日
-                '2026-09-23', // 秋分の日
-                '2026-10-12', // 体育の日
-                '2026-11-03', // 文化の日
-                '2026-11-23', // 勤労感謝の日
-                '2027-01-01', // 元日
-                '2027-01-11', // 成人の日
-                '2027-02-11', // 建国記念の日
-                '2027-02-23', // 天皇誕生日
-                '2027-03-20', // 春分の日
-                '2027-04-29', // 昭和の日
-                '2027-05-03', // 憲法記念日
-                '2027-05-04', // みどりの日
-                '2027-05-05', // こどもの日
-                '2027-07-19', // 海の日
-                '2027-08-11', // 山の日
-                '2027-09-20', // 敬老の日
-                '2027-09-23', // 秋分の日
-                '2027-10-11', // 体育の日
-                '2027-11-03', // 文化の日
-                '2027-11-23', // 勤労感謝の日
-                '2028-01-01', // 元日
-                '2028-01-10', // 成人の日
-                '2028-02-11', // 建国記念の日
-                '2028-02-23', // 天皇誕生日
-                '2028-03-20', // 春分の日
-                '2028-04-29', // 昭和の日
-                '2028-05-03', // 憲法記念日
-                '2028-05-04', // みどりの日
-                '2028-05-05', // こどもの日
-                '2028-07-17', // 海の日
-                '2028-08-11', // 山の日
-                '2028-09-18', // 敬老の日
-                '2028-09-22', // 秋分の日
-                '2028-10-09', // 体育の日
-                '2028-11-03', // 文化の日
-                '2028-11-23'  // 勤労感謝の日
-            ];
 
             const startDate = new Date(date);
             headers.forEach((th, index) => {
@@ -1724,8 +1706,8 @@
 
                 th.innerHTML = dayString.replace('(', '<br>(');
 
-                // 祝日を赤色に変更（曜日判定ではなく完全一致判定）
-                if (holidays.includes(formattedDate)) {
+                // 祝日を赤色に変更（祝日は自動計算）
+                if (isJapaneseHoliday(day)) {
                     th.style.color = 'red';
                 } else if (day.getDay() === 0) { // 日曜日（赤）
                     th.style.color = 'red';
